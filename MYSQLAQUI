@@ -1,0 +1,195 @@
+-- Esquema de referencia para o banco novo hne_nova.
+-- Use somente para criar um banco novo; nao execute novamente em um banco existente.
+create database hne_nova;
+use hne_nova;
+create table paciente (
+	id_paciente BIGINT AUTO_INCREMENT PRIMARY KEY,
+    cpf VARCHAR(14) NOT NULL UNIQUE,
+    rg VARCHAR(20),
+    orgao_emissor VARCHAR(10),
+    nome_completo VARCHAR(150) NOT NULL,
+    nome_social VARCHAR(150),
+    data_nascimento DATE NOT NULL,
+    sexo_biologico CHAR(1) NOT NULL,
+    genero VARCHAR(30),
+    telefone_principal VARCHAR(15) NOT NULL,
+    telefone_secundario VARCHAR(15),
+    email VARCHAR(100),
+    nome_contato_emergencia VARCHAR(150),
+    parentesco_emergencia VARCHAR(30),
+    telefone_emergencia VARCHAR(15),
+    tipo_sanguineo VARCHAR(10),
+    alergias_graves TEXT,
+    doencas_cronicas TEXT,
+    cartao_sus CHAR(15),
+    endereco VARCHAR(200),
+    possui_convenio BOOLEAN DEFAULT FALSE,
+    id_convenio INT,
+    numero_carteira_convenio VARCHAR(30),
+    validade_carteira_convenio DATE,
+    status_cadastro VARCHAR(15) DEFAULT 'ATIVO',
+    consentimento_lgpd BOOLEAN NOT NULL DEFAULT FALSE,
+    data_consentimento_lgpd DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+create table funcionario (
+	id_funcionario INT AUTO_INCREMENT PRIMARY KEY,
+    cpf VARCHAR(14) NOT NULL UNIQUE,
+    nome_completo VARCHAR(150) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    telefone VARCHAR(15) NOT NULL,
+    cargo VARCHAR(50) NOT NULL, 
+    matricula VARCHAR(20) NOT NULL UNIQUE, 
+    senha_hash VARCHAR(255) NOT NULL, 
+    perfil_acesso VARCHAR(30) DEFAULT 'ATENDENTE', 
+    status_conta VARCHAR(15) DEFAULT 'ATIVO',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+create table atendimentos (
+	id_atendimento BIGINT AUTO_INCREMENT PRIMARY KEY,
+    id_paciente BIGINT NOT NULL, 
+    id_funcionario INT NOT NULL,
+    data_hora DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_paciente) REFERENCES paciente(id_paciente),
+    FOREIGN KEY (id_funcionario) REFERENCES funcionario(id_funcionario)
+);
+create table medicos (
+	id_medico INT auto_increment PRIMARY KEY,
+    id_funcionario INT NOT NULL UNIQUE,
+    crm VARCHAR(20) NOT NULL UNIQUE,
+    especialidade_principal VARCHAR(50) NOT NULL,
+    FOREIGN KEY (id_funcionario) REFERENCES funcionario(id_funcionario)
+);
+create table convenios (
+	id_convenio INT PRIMARY KEY,
+    nome_convenio VARCHAR(100),
+    cnpj CHAR(14),
+    razao_social VARCHAR(150),
+    registro_ans VARCHAR(150)
+);
+create table enderecos (
+	id_endereco BIGINT PRIMARY KEY,
+    cep CHAR(8),
+    lagradouro VARCHAR(150),
+    numero VARCHAR(10),
+    complemento VARCHAR(50),
+    bairro VARCHAR(80),
+    cidade VARCHAR(80),    
+	estado CHAR(2)
+);
+create table agendamentos (
+	id_agendamentos BIGINT PRIMARY KEY,
+    id_paciente BIGINT NOT NULL,
+    id_funcionario INT NOT NULL,
+    data_hora_entrada DATETIME,
+    pressao_arterial VARCHAR(10),
+    temperatura DECIMAL(4,1),
+    classificacao_risco VARCHAR(20),
+    status_atendimento VARCHAR(20),
+    FOREIGN KEY (id_paciente) REFERENCES paciente(id_paciente),
+    FOREIGN KEY (id_funcionario) REFERENCES funcionario(id_funcionario)
+);
+create table prontuarios (
+	id_prontuario BIGINT PRIMARY KEY,
+    id_atendimento BIGINT NOT NULL,
+    id_paciente BIGINT NOT NULL,
+    id_medico INT NOT NULL,
+    queixa_principal TEXT,
+    diagnostico TEXT,
+    codigo_internacional_doencas VARCHAR(10),
+    prescricao_medica TEXT,
+    data_hora DATETIME,
+    foreign key (id_atendimento) references atendimentos(id_atendimento),
+    foreign key (id_paciente) references paciente(id_paciente),
+    foreign key (id_medico) references medicos(id_medico)    
+);
+create table auditoria (
+	id_log BIGINT AUTO_INCREMENT PRIMARY KEY,
+    id_funcionario INT,
+    acao VARCHAR(50),
+    tabela_afetada VARCHAR(50),
+    registro_id BIGINT,
+    ip_origem VARCHAR(45),
+    data_hora DATETIME,
+    foreign key (id_funcionario) references funcionario(id_funcionario)
+ );
+
+-- Para atualizar um banco existente, execute uma unica vez:
+-- ALTER TABLE auditoria MODIFY COLUMN id_log BIGINT NOT NULL AUTO_INCREMENT;
+SELECT * FROM paciente;
+
+SELECT id_paciente, nome_completo, cpf, telefone_principal 
+FROM paciente;
+
+SELECT nome_completo, telefone_principal 
+FROM paciente 
+LIMIT 10;
+
+SELECT * FROM paciente 
+WHERE cpf = '12345678901';
+
+SELECT * FROM paciente 
+WHERE id_paciente = 1;
+
+SELECT nome_completo, numero_carteira_convenio 
+FROM paciente 
+WHERE possui_convenio = TRUE AND id_convenio = 2;
+
+SELECT nome_completo, data_nascimento 
+FROM paciente 
+WHERE data_nascimento >= '2000-01-01';
+
+SELECT id_paciente, nome_completo, cpf 
+FROM paciente 
+WHERE nome_completo LIKE 'Maria%';
+
+
+SELECT id_paciente, nome_completo, cpf 
+FROM paciente 
+WHERE nome_completo LIKE '%Silva%';
+
+SELECT 
+    a.id_agendamentos,
+    a.data_hora_entrada,
+    a.status_atendimento,
+    p.nome_completo AS nome_paciente,
+    p.cpf AS cpf_paciente,
+    f.nome_completo AS funcionario_responsavel
+FROM agendamentos a
+INNER JOIN paciente p ON a.id_paciente = p.id_paciente
+INNER JOIN funcionario f ON a.id_funcionario = f.id_funcionario;
+
+SELECT 
+    p.nome_completo AS paciente,
+    p.cpf,
+    c.nome_convenio,
+    p.numero_carteira_convenio
+FROM paciente p
+LEFT JOIN convenios c ON p.id_convenio = c.id_convenio;
+
+SELECT COUNT(*) AS total_pacientes FROM paciente;
+
+SELECT status_atendimento, COUNT(*) AS quantidade
+FROM agendamentos
+GROUP BY status_atendimento;
+
+SELECT 
+    f.nome_completo AS funcionario, 
+    COUNT(a.id_agendamentos) AS total_agendamentos
+FROM agendamentos a
+INNER JOIN funcionario f ON a.id_funcionario = f.id_funcionario
+GROUP BY f.id_funcionario, f.nome_completo;
+-- Alteracoes destrutivas/incompativeis removidas; valide a estrutura com SHOW CREATE TABLE.
+describe funcionario;
+
+-- Removido: a tabela usa nome_completo, nao nome.
+-- Removido: use telefone_principal, que ja esta definido na tabela.
+-- endereco agora esta definido na criacao da tabela paciente.
+-- Removido: o CPF ja esta definido como VARCHAR(14) na criacao da tabela.
+-- Nao apagar medicos: isso destruiria os dados existentes.
+-- Nao apagar prontuarios: isso destruiria os dados existentes.
+-- Nao remover colunas sem confirmar a estrutura e os dados do banco.
+describe medicos;
+describe prontuarios;
